@@ -179,9 +179,45 @@ describe('pause/resume', () => {
   });
 
   it('resume restores phase to idle', () => {
-    let s = pause(flipCard(newGame(), 0));
+    let s = pause(newGame());
     s = resume(s);
     expect(s.phase).toBe('idle');
+  });
+
+  it('resume keeps a half-finished turn', () => {
+    let s = pause(flipCard(newGame(), 0));
+    s = resume(s);
+    expect(s.phase).toBe('firstFlipped');
+    expect(s.firstIndex).toBe(0);
+    s = flipCard(s, 1);
+    expect(s.phase).toBe('resolving');
+  });
+
+  it('pausing while resolving settles the pair first', () => {
+    let s = newGame();
+    const [a] = indicesByPair(s, 0);
+    const [b] = indicesByPair(s, 1);
+    s = pause(flipCard(flipCard(s, a), b));
+    expect(s.phase).toBe('paused');
+    expect(s.cards[a].state).toBe('face-down');
+    expect(s.cards[b].state).toBe('face-down');
+    expect(resume(s).phase).toBe('idle');
+  });
+
+  it('pausing on the winning pair finishes the game', () => {
+    let s = newGame(1);
+    const [a, b] = indicesByPair(s, 0);
+    s = pause(flipCard(flipCard(s, a), b));
+    expect(s.phase).toBe('won');
+  });
+
+  it('time spent paused does not count', () => {
+    let s = flipCard(newGame(), 0, 1000);
+    s = tick(s, 3000);
+    s = pause(s, 3000);
+    s = resume(s, 60_000);
+    s = tick(s, 61_000);
+    expect(s.elapsedMs).toBe(3000);
   });
 
   it('resume is a no-op if not paused', () => {

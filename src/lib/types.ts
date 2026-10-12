@@ -58,6 +58,8 @@ export interface GameState {
   elapsedMs: number;
   lastMatch: { firstIndex: number; secondIndex: number } | null;
   matchHistory: number[];
+  /** Phase to return to when a paused game resumes. */
+  resumePhase?: 'idle' | 'firstFlipped';
 }
 
 export interface ScoreEntry {

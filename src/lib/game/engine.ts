@@ -98,14 +98,20 @@ export function resolve(state: GameState, now: number = Date.now()): GameState {
   };
 }
 
-export function pause(state: GameState): GameState {
+export function pause(state: GameState, now: number = Date.now()): GameState {
   if (state.phase === 'won' || state.phase === 'paused') return state;
-  return { ...state, phase: 'paused' };
+  // Settle a pending pair first so it isn't left stuck face-up while paused.
+  const settled = state.phase === 'resolving' ? resolve(state, now) : state;
+  if (settled.phase === 'won') return settled;
+  const resumePhase = settled.phase === 'firstFlipped' ? 'firstFlipped' : 'idle';
+  return { ...settled, phase: 'paused', resumePhase };
 }
 
-export function resume(state: GameState): GameState {
+export function resume(state: GameState, now: number = Date.now()): GameState {
   if (state.phase !== 'paused') return state;
-  return { ...state, phase: 'idle' };
+  // Shift the start time forward so time spent paused isn't counted.
+  const startedAt = state.startedAt === null ? null : now - state.elapsedMs;
+  return { ...state, phase: state.resumePhase ?? 'idle', resumePhase: undefined, startedAt };
 }
 
 export function tick(state: GameState, now: number = Date.now()): GameState {
