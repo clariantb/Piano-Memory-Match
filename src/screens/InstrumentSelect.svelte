@@ -21,7 +21,7 @@
     <button class="back" on:click={() => currentScreen.set('main-menu')}>← Menu</button>
     <div class="eyebrow">Choose your Voice</div>
     <h1>Instrument</h1>
-    <p class="lede">Click a card to preview the timbre.</p>
+    <p class="lede">Tap a card to preview the timbre.</p>
   </header>
 
   <div class="grid">
@@ -150,5 +150,33 @@
   footer {
     display: flex;
     justify-content: center;
+  }
+
+  /* On small screens keep Continue in reach without scrolling to the end. */
+  @media (max-width: 420px), (max-height: 560px) {
+    footer {
+      position: sticky;
+      bottom: 0;
+      padding: 12px 0;
+      background: linear-gradient(to top, var(--walnut-deep) 40%, transparent);
+    }
+  }
+
+  @media (max-width: 420px) {
+    .screen { padding: 20px 16px 24px; }
+    .grid { grid-template-columns: 1fr; gap: 10px; margin-bottom: 20px; }
+    .instrument { padding: 12px; }
+    .card-back { width: 48px; height: 64px; }
+  }
+
+  /* Phones in landscape: shorter header, more instruments per row. */
+  @media (orientation: landscape) and (max-height: 560px) {
+    .screen { padding: 12px 24px 0; }
+    header { margin-bottom: 14px; }
+    .lede { display: none; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-bottom: 8px; }
+    .instrument { padding: 10px 12px; }
+    .card-back { width: 40px; height: 52px; }
+    .mono { font-size: 22px; }
   }
 </style>

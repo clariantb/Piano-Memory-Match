@@ -209,4 +209,10 @@
     justify-content: center;
     margin-top: 24px;
   }
+
+  @media (max-width: 420px) {
+    .settings-page { padding: 20px 12px 40px; }
+    .group { padding: 16px; }
+    input[type='range'] { flex-basis: 120px; min-width: 0; }
+  }
 </style>

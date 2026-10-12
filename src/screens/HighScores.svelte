@@ -144,4 +144,9 @@
   .time { font-family: var(--font-serif); font-size: 16px; color: var(--ivory); }
   .moves { color: var(--ivory-dim); font-size: 12px; }
   .dash { color: var(--ivory-dim); opacity: 0.4; }
+
+  @media (max-width: 420px) {
+    .page { padding: 20px 12px 40px; }
+    th, td { padding: 10px 10px; }
+  }
 </style>

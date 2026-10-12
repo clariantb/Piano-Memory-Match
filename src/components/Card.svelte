@@ -53,9 +53,13 @@
     cursor: pointer;
     display: block;
     transition: transform var(--transition);
+    /* Sizes inside the card scale with the card itself (cqmin units). */
+    container-type: size;
   }
   .card:disabled { cursor: default; }
-  .card:not(:disabled):hover .inner { transform: translateY(-2px) scale(1.01); }
+  @media (hover: hover) {
+    .card:not(:disabled):not(.flipped):hover .inner { transform: translateY(-2px) scale(1.01); }
+  }
   .card.flipped .inner { transform: rotateY(180deg); }
 
   .inner {
@@ -80,13 +84,12 @@
   .back {
     border: 1px solid var(--gold-dim);
     overflow: hidden;
-    position: relative;
   }
 
   .back::before {
     content: '';
     position: absolute;
-    inset: 8px;
+    inset: clamp(4px, 6cqmin, 8px);
     border: 1px solid rgba(201, 165, 92, 0.3);
     border-radius: 5px;
     pointer-events: none;
@@ -95,7 +98,7 @@
   .back::after {
     content: '';
     position: absolute;
-    inset: 14px;
+    inset: clamp(7px, 11cqmin, 14px);
     border: 1px solid rgba(201, 165, 92, 0.12);
     border-radius: 3px;
     pointer-events: none;
@@ -103,7 +106,7 @@
 
   .monogram {
     font-family: var(--font-serif);
-    font-size: clamp(40px, 6.5vw, 60px);
+    font-size: clamp(18px, 42cqmin, 60px);
     text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
     z-index: 1;
     line-height: 1;
@@ -111,15 +114,19 @@
 
   .filigree {
     position: absolute;
-    font-size: 9px;
+    font-size: clamp(5px, 6cqmin, 9px);
     color: var(--gold);
     opacity: 0.55;
     z-index: 1;
   }
-  .filigree.tl { top: 12px; left: 14px; }
-  .filigree.tr { top: 12px; right: 14px; }
-  .filigree.bl { bottom: 12px; left: 14px; }
-  .filigree.br { bottom: 12px; right: 14px; }
+  .filigree { --edge: clamp(6px, 10cqmin, 14px); }
+  .filigree.tl { top: var(--edge); left: var(--edge); }
+  .filigree.tr { top: var(--edge); right: var(--edge); }
+  .filigree.bl { bottom: var(--edge); left: var(--edge); }
+  .filigree.br { bottom: var(--edge); right: var(--edge); }
+  @container (max-width: 64px) {
+    .filigree, .back::after { display: none; }
+  }
 
   .front {
     background: linear-gradient(180deg, var(--ivory) 0%, #ede0c2 100%);
@@ -133,7 +140,7 @@
   .front .note {
     font-family: var(--font-serif);
     font-weight: 600;
-    font-size: clamp(32px, 5.5vw, 52px);
+    font-size: clamp(16px, 38cqmin, 52px);
     line-height: 1;
   }
 
@@ -152,10 +159,10 @@
 
   .match-mark {
     position: absolute;
-    top: 8px;
-    right: 10px;
+    top: clamp(3px, 5cqmin, 8px);
+    right: clamp(4px, 7cqmin, 10px);
     color: var(--emerald);
-    font-size: 16px;
+    font-size: clamp(10px, 12cqmin, 16px);
     font-weight: 600;
   }
 </style>

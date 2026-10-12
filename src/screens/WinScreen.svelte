@@ -108,7 +108,7 @@
     flex-direction: column;
     align-items: center;
     gap: 16px;
-    min-height: 100vh;
+    flex: 1;
     justify-content: center;
   }
   .eyebrow {
@@ -187,5 +187,31 @@
     width: 100%;
     max-width: 280px;
     margin-top: 12px;
+  }
+
+  @media (max-width: 420px) {
+    .win { padding: 32px 16px 40px; }
+    .stats { gap: 18px; padding: 16px 18px; }
+    dd { font-size: 19px; }
+  }
+
+  /* Phones in landscape: results on the left, actions on the right. */
+  @media (orientation: landscape) and (max-height: 560px) {
+    .win {
+      max-width: 820px;
+      padding: 16px 24px;
+      display: grid;
+      grid-template-columns: 1fr 260px;
+      column-gap: 32px;
+      row-gap: 6px;
+      align-content: center;
+      justify-items: center;
+    }
+    .win > :not(.actions) { grid-column: 1; }
+    .actions { grid-column: 2; grid-row: 1 / span 6; align-self: center; margin-top: 0; }
+    h1 { font-size: 44px; }
+    .stars { margin: 4px 0; }
+    .star { font-size: 34px; }
+    .stats { margin: 0; padding: 12px 20px; }
   }
 </style>

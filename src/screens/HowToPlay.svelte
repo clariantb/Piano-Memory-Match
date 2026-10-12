@@ -37,7 +37,7 @@
       </p>
     </aside>
 
-    <aside class="tip">
+    <aside class="tip keyboard-only">
       <h3>Keyboard shortcuts</h3>
       <ul>
         <li><kbd>Tab</kbd> &amp; <kbd>Space</kbd> — navigate and flip cards</li>
@@ -147,6 +147,12 @@
     margin-right: 8px;
     font-size: 10px;
   }
+  @media (max-width: 420px) {
+    .page { padding: 20px 16px 40px; }
+    .steps li { padding: 16px 16px 16px 56px; }
+    .steps li::before { left: 14px; top: 16px; }
+  }
+
   kbd {
     font-family: var(--font-sans);
     background: rgba(201, 165, 92, 0.12);

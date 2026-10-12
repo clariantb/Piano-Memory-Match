@@ -74,7 +74,7 @@
 
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     gap: 16px;
     margin-bottom: 36px;
   }
@@ -138,5 +138,23 @@
   footer {
     display: flex;
     justify-content: center;
+  }
+
+  @media (max-width: 420px) {
+    .screen { padding: 20px 16px 40px; }
+    .grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .diff { padding: 16px 10px; }
+    .num { font-size: 40px; }
+  }
+
+  /* Phones in landscape: all four difficulties in one row. */
+  @media (orientation: landscape) and (max-height: 560px) {
+    .screen { padding: 12px 24px 20px; }
+    header { margin-bottom: 14px; }
+    .lede { display: none; }
+    .grid { grid-template-columns: repeat(4, 1fr); margin-bottom: 14px; }
+    .diff { padding: 12px 10px; gap: 4px; }
+    .num { font-size: 34px; }
+    .grid-preview { width: 44px; height: 44px; margin: 4px 0; }
   }
 </style>

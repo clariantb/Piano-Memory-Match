@@ -48,9 +48,9 @@
     background: linear-gradient(180deg, var(--walnut-light) 0%, var(--walnut) 100%);
     border: 1px solid var(--gold-dim);
     border-radius: 12px;
-    padding: 36px 40px;
+    padding: clamp(20px, 6vh, 36px) clamp(20px, 6vw, 40px);
     text-align: center;
-    min-width: 320px;
+    width: min(360px, calc(100vw - 32px));
     box-shadow: 0 24px 60px var(--shadow);
   }
   .eyebrow {
@@ -59,7 +59,7 @@
   }
   h2 {
     font-size: 36px;
-    margin: 0 0 24px;
+    margin: 0 0 clamp(12px, 4vh, 24px);
     color: var(--ivory);
   }
   .actions {

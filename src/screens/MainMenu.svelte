@@ -52,8 +52,9 @@
     gap: 48px;
     align-items: stretch;
     text-align: center;
-    min-height: 100vh;
+    flex: 1;
     justify-content: center;
+    width: 100%;
   }
 
   header {
@@ -102,5 +103,22 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
+  }
+
+  /* Phones in landscape: title on the left, buttons on the right. */
+  @media (orientation: landscape) and (max-height: 560px) {
+    .menu {
+      max-width: 760px;
+      flex-direction: row;
+      align-items: center;
+      gap: 40px;
+      padding: 16px 24px;
+    }
+    header { flex: 1; gap: 8px; }
+    .eyebrow { margin-bottom: 0; }
+    h1 { font-size: 40px; }
+    .subtitle { font-size: 15px; }
+    .flourish { display: none; }
+    .actions { flex: 0 0 260px; gap: 8px; }
   }
 </style>

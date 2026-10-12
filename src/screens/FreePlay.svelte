@@ -43,24 +43,14 @@
     window.removeEventListener('keydown', handleKey);
   });
 
-  const WHITE_W = 44;
-  const BLACK_W = 30;
-  const GAP = 4;
-
   $: whites = CHROMATIC_2_OCT.filter((n) => !n.includes('#'));
+  // Each sharp sits on the boundary after white key `slot`; the CSS turns
+  // that slot into a position, so the keyboard can stretch to any width.
   $: sharps = CHROMATIC_2_OCT
     .filter((note) => note.includes('#'))
-    .map((note) => {
-      const precedingWhite = note.replace(/#/, '');
-      const whiteIdx = whites.indexOf(precedingWhite);
-      return { note, whiteIdx };
-    })
-    .filter(({ whiteIdx }) => whiteIdx >= 0 && whiteIdx < whites.length - 1)
-    .map(({ note, whiteIdx }) => ({
-      note,
-      label: noteLabel(note),
-      left: (whiteIdx + 1) * WHITE_W + whiteIdx * GAP + GAP / 2 - BLACK_W / 2 + 20
-    }));
+    .map((note) => ({ note, slot: whites.indexOf(note.replace(/#/, '')) + 1 }))
+    .filter(({ slot }) => slot > 0 && slot < whites.length)
+    .map(({ note, slot }) => ({ note, slot, label: noteLabel(note) }));
 </script>
 
 <section class="screen page">
@@ -68,7 +58,9 @@
     <button class="back" on:click={() => currentScreen.set('main-menu')}>← Menu</button>
     <div class="eyebrow">Improvise</div>
     <h1>Free Play</h1>
-    <p class="lede">Use the keys, mouse, or your computer keyboard (A–K, white keys).</p>
+    <p class="lede">
+      Tap the keys to play<span class="keyboard-only">, or use your computer keyboard (A–K, white keys)</span>.
+    </p>
   </header>
 
   <div class="picker">
@@ -89,23 +81,25 @@
     <WaveformViz height={80} color={meta.accent} />
   </div>
 
-  <div class="keyboard">
-    <div class="naturals">
-      {#each whites as note}
-        <button class="key natural" on:mousedown={() => play(note)}>
-          <span>{noteLabel(note)}</span>
+  <div class="keyboard" style:--whites={whites.length}>
+    <div class="keys">
+      <div class="naturals">
+        {#each whites as note}
+          <button class="key natural" on:pointerdown={() => play(note)}>
+            <span>{noteLabel(note)}</span>
+          </button>
+        {/each}
+      </div>
+      {#each sharps as s}
+        <button
+          class="key sharp"
+          style:--slot={s.slot}
+          on:pointerdown={() => play(s.note)}
+        >
+          <span>{s.label}</span>
         </button>
       {/each}
     </div>
-    {#each sharps as s}
-      <button
-        class="key sharp"
-        style:left="{s.left}px"
-        on:mousedown={() => play(s.note)}
-      >
-        <span>{s.label}</span>
-      </button>
-    {/each}
   </div>
 </section>
 
@@ -176,20 +170,23 @@
   }
 
   .keyboard {
+    --gap: 4px;
+    --white-w: calc((100% - (var(--whites) - 1) * var(--gap)) / var(--whites));
     background: rgba(15, 9, 5, 0.5);
     border: 1px solid var(--gold-dim);
     border-radius: 10px;
-    padding: 20px;
-    position: relative;
+    padding: clamp(8px, 2.5vw, 20px);
     box-shadow: 0 8px 24px var(--shadow);
-    width: max-content;
+    width: 100%;
+    max-width: 760px;
     margin: 0 auto;
-    max-width: 100%;
-    overflow-x: auto;
+  }
+  .keys {
+    position: relative;
   }
   .naturals {
     display: flex;
-    gap: 4px;
+    gap: var(--gap);
     position: relative;
     z-index: 1;
   }
@@ -202,13 +199,15 @@
     padding-bottom: 12px;
     font-family: var(--font-serif);
     transition: all 80ms;
+    touch-action: none;
   }
   .key.natural {
     background: linear-gradient(180deg, var(--ivory) 0%, #e3d4ad 100%);
     border: 1px solid var(--gold-dim);
     color: var(--walnut);
-    width: 44px;
-    height: 160px;
+    flex: 1 1 0;
+    min-width: 0;
+    height: clamp(120px, 34vh, 200px);
     font-size: 14px;
     box-shadow: 0 4px 0 var(--gold-dim), 0 6px 14px var(--shadow);
   }
@@ -217,20 +216,45 @@
     box-shadow: 0 2px 0 var(--gold-dim);
   }
   .key.sharp {
+    --sharp-w: calc(var(--white-w) * 0.66);
     position: absolute;
-    top: 20px;
+    top: 0;
+    /* Centred on the gap between white key `slot - 1` and `slot`. */
+    left: calc(var(--slot) * (var(--white-w) + var(--gap)) - var(--gap) / 2 - var(--sharp-w) / 2);
+    width: var(--sharp-w);
     background: linear-gradient(180deg, #2a1a0f 0%, #1a0d04 100%);
     border: 1px solid var(--walnut-deep);
     color: var(--gold-bright);
-    width: 30px;
-    height: 100px;
+    height: 62%;
     border-radius: 0 0 4px 4px;
     box-shadow: 0 3px 0 #0a0502, 0 5px 12px var(--shadow);
     font-size: 11px;
+    padding-bottom: 8px;
     z-index: 2;
   }
   .key.sharp:active {
     transform: translateY(1px);
     box-shadow: 0 2px 0 #0a0502;
+  }
+
+  /* Narrow phones in portrait: tighter keys, smaller labels. */
+  @media (max-width: 480px) {
+    .page { padding: 20px 12px 32px; }
+    .keyboard { --gap: 2px; }
+    .key.natural { font-size: 12px; padding-bottom: 8px; }
+    .key.sharp { font-size: 9px; padding-bottom: 6px; }
+    .chip { padding: 8px 12px; }
+  }
+
+  /* Phones in landscape: compact header, no waveform, keys fill the rest. */
+  @media (max-height: 560px) {
+    .page { padding-top: 12px; padding-bottom: 16px; }
+    header { margin-bottom: 12px; }
+    .eyebrow, .lede { display: none; }
+    h1 { font-size: 26px; }
+    .picker { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; margin-bottom: 12px; padding-bottom: 4px; }
+    .chip { flex-shrink: 0; }
+    .viz-wrap { display: none; }
+    .key.natural { height: clamp(110px, 52vh, 200px); }
   }
 </style>

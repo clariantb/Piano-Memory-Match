@@ -1,0 +1,15 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024'><defs><radialGradient id="bg" cx="50%" cy="30%" r="80%"><stop offset="0" stop-color="#3d2818"/><stop offset="0.5" stop-color="#2a1a0f"/><stop offset="1" stop-color="#1f140a"/></radialGradient><linearGradient id="back" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a2c1a"/><stop offset="1" stop-color="#1a0d04"/></linearGradient><linearGradient id="front" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5ecd9"/><stop offset="1" stop-color="#e3d4ad"/></linearGradient></defs><g transform='translate(512 512) scale(1.0) translate(-512 -515)'><g transform="rotate(-11 400 520)">
+  <rect x="215" y="245" width="370" height="500" rx="34" fill="url(#back)" stroke="#8a6f3d" stroke-width="6"/>
+  <rect x="245" y="275" width="310" height="440" rx="18" fill="none" stroke="#c9a55c" stroke-opacity="0.35" stroke-width="4"/>
+  <path d="M400 420 l46 80 l-46 80 l-46 -80 z" fill="#c9a55c" fill-opacity="0.75"/>
+</g>
+<g transform="rotate(9 620 520)">
+  <rect x="440" y="270" width="370" height="500" rx="34" fill="url(#front)" stroke="#c9a55c" stroke-width="6"/>
+  <g fill="#2a1a0f">
+    <ellipse cx="545" cy="618" rx="50" ry="36" transform="rotate(-22 545 618)"/>
+    <ellipse cx="715" cy="578" rx="50" ry="36" transform="rotate(-22 715 578)"/>
+    <rect x="577" y="410" width="18" height="205"/>
+    <rect x="747" y="390" width="18" height="185"/>
+    <path d="M577 410 L765 370 L765 418 L577 458 Z"/>
+  </g>
+</g></g></svg>

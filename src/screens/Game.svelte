@@ -21,9 +21,32 @@
   import { getDifficulty } from '../lib/game/scoring';
   import { saveScore } from '../lib/storage';
   import { starRating } from '../lib/game/scoring';
+  import { hapticTap, hapticMatch, hapticWin } from '../lib/native';
 
   $: meta = getInstrumentMeta($selectedInstrument);
   $: config = getDifficulty($selectedDifficulty);
+
+  // The board area's size is measured so the grid can turn sideways in
+  // portrait (e.g. 8×4 becomes 4×8) and the cards can be as large as fit.
+  let areaW = 0;
+  let areaH = 0;
+  $: layout = fitBoard(config.cols, config.rows, areaW, areaH);
+
+  function fitBoard(cols: number, rows: number, w: number, h: number) {
+    const gap = Math.min(w, h) < 520 ? 6 : 10;
+    // Cards may be a little taller or wider than square to use the space.
+    const cell = (c: number, r: number) => {
+      let cw = Math.min(180, (w - (c - 1) * gap) / c);
+      let ch = Math.min(180, (h - (r - 1) * gap) / r);
+      cw = Math.max(36, Math.min(cw, ch * 1.25));
+      ch = Math.max(36, Math.min(ch, cw * 1.4));
+      return { cols: c, cw: Math.floor(cw), ch: Math.floor(ch) };
+    };
+    const normal = cell(cols, rows);
+    const turned = cell(rows, cols);
+    const best = turned.cw * turned.ch > normal.cw * normal.ch ? turned : normal;
+    return { ...best, gap };
+  }
 
   let resolveTimer: ReturnType<typeof setTimeout> | null = null;
   let lastReplayPair: number[] | null = null;
@@ -37,6 +60,7 @@
 
     flip(index);
     playNote(card.note);
+    hapticTap();
 
     const after = get(game);
     if (after?.phase === 'resolving') {
@@ -48,7 +72,9 @@
       resolveTimer = setTimeout(() => {
         resolveBoard();
         const final = get(game);
+        if (isMatch && final?.phase !== 'won') hapticMatch();
         if (final?.phase === 'won') {
+          hapticWin();
           const stars = starRating(final.moves, config.parMoves);
           saveScore({
             instrument: $selectedInstrument,
@@ -107,11 +133,12 @@
       <button class="icon-btn" on:click={restart} aria-label="Restart">↻</button>
     </header>
 
-    <div class="board-wrap">
+    <div class="board-area" bind:clientWidth={areaW} bind:clientHeight={areaH}>
       <div
         class="board"
-        style:--cols={config.cols}
-        style:--rows={config.rows}
+        style:grid-template-columns="repeat({layout.cols}, {layout.cw}px)"
+        style:grid-auto-rows="{layout.ch}px"
+        style:gap="{layout.gap}px"
       >
         {#each $game.cards as card, i (card.id)}
           <Card
@@ -124,13 +151,13 @@
           />
         {/each}
       </div>
-
-      <div class="viz">
-        <WaveformViz height={60} color={meta.accent} />
-      </div>
     </div>
 
-    <div class="hint muted serif italic">
+    <div class="viz">
+      <WaveformViz height={48} color={meta.accent} />
+    </div>
+
+    <div class="hint muted serif italic keyboard-only">
       Press <kbd>R</kbd> to replay last pair · <kbd>Esc</kbd> to pause
     </div>
   </section>
@@ -142,15 +169,19 @@
 
 <style>
   .game {
-    max-width: 1000px;
+    max-width: 1200px;
     margin: 0 auto;
-    padding: 24px 16px 60px;
+    padding: 16px 16px 20px;
     width: 100%;
+    flex: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 24px;
-    min-height: 100vh;
+    gap: 16px;
+    /* The whole board fits on one screen, so the page itself never scrolls. */
+    height: 100vh;
+    height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    min-height: 0;
   }
 
   header {
@@ -160,10 +191,12 @@
     width: 100%;
     justify-content: space-between;
     max-width: 700px;
+    flex-shrink: 0;
   }
 
   .icon-btn {
     width: 44px; height: 44px;
+    flex-shrink: 0;
     border-radius: 50%;
     background: rgba(201, 165, 92, 0.08);
     border: 1px solid var(--gold-dim);
@@ -178,33 +211,28 @@
     color: var(--gold-bright);
   }
 
-  .board-wrap {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 16px;
+  .board-area {
+    flex: 1 1 0;
+    min-height: 0;
     width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
   .board {
     display: grid;
-    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-    grid-auto-rows: 1fr;
-    gap: 10px;
-    width: 100%;
-    max-width: min(calc(var(--cols) * 180px + (var(--cols) - 1) * 10px), 95vw);
-    max-height: calc(85vh - 200px);
-    aspect-ratio: var(--cols) / var(--rows);
-    margin: 0 auto;
+    justify-content: center;
   }
 
   .viz {
     width: 100%;
-    max-width: min(1000px, 95vw);
+    max-width: 1000px;
     opacity: 0.7;
+    flex-shrink: 0;
   }
 
-  .hint { font-size: 13px; }
+  .hint { font-size: 13px; flex-shrink: 0; }
   kbd {
     font-family: var(--font-sans);
     background: rgba(201, 165, 92, 0.12);
@@ -217,6 +245,13 @@
   }
 
   @media (max-width: 560px) {
+    .game { padding: 12px 10px 14px; gap: 12px; }
     header { gap: 8px; }
+  }
+
+  /* Short screens (phones in landscape): give every pixel to the board. */
+  @media (max-height: 560px) {
+    .game { padding-top: 8px; padding-bottom: 8px; gap: 8px; }
+    .viz, .hint { display: none; }
   }
 </style>

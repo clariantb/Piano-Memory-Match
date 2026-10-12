@@ -17,18 +17,22 @@ A music memory match game. Flip pairs of cards and match them by sound — acros
 - **Confetti + fanfare** on win, with a "replay matched notes" melody button
 - **Keyboard navigation** — Tab/Space to flip, R to replay last pair, Esc to pause
 - **Persistent settings + scores** via `localStorage`
-- **Mobile-friendly** layout with ≥44px touch targets
+- **Portrait and landscape** layouts: the board turns sideways to fit the screen, with ≥44px touch targets
+- **Installable and offline**: a PWA on the web, plus an **Android app** built with Capacitor (see [ANDROID.md](ANDROID.md))
 
 ## Development
 
 ```bash
 npm install
 npm run dev          # vite dev server at http://localhost:5173
-npm run test         # vitest unit tests (56 tests across engine / shuffle / scoring / storage)
+npm run test         # vitest unit tests (60 tests across engine / shuffle / scoring / storage)
 npm run check        # svelte-check + typescript
 npm run build        # type-check + production build to dist/
 npm run preview      # preview the production build
+npm run android:sync # build + copy into the Android project (then: npm run android:open)
 ```
+
+Android builds, signing and releases are covered in [ANDROID.md](ANDROID.md).
 
 ## Architecture
 
@@ -39,6 +43,7 @@ src/
 │   ├── audio/     — Tone.js engine singleton, instrument factory, note tables
 │   ├── stores/    — Svelte stores for game / audio / settings / prefs
 │   ├── storage.ts — localStorage facade with schema versioning
+│   ├── native.ts  — Android back button, haptics, auto-pause (Capacitor)
 │   └── types.ts
 ├── screens/       — one Svelte component per top-level screen
 ├── components/    — Card, Hud, Button, WaveformViz, Confetti

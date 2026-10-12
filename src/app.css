@@ -31,6 +31,13 @@ html, body {
   margin: 0;
   padding: 0;
   min-height: 100vh;
+  min-height: 100dvh;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
 }
 
 body {
@@ -57,8 +64,15 @@ body::before {
   position: relative;
   z-index: 1;
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
+  /* Keep content clear of notches, rounded corners and the gesture bar. */
+  padding:
+    env(safe-area-inset-top)
+    env(safe-area-inset-right)
+    env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
 }
 
 h1, h2, h3, h4 {
@@ -75,6 +89,9 @@ button {
   background: none;
   color: inherit;
   font-size: inherit;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 button:focus-visible {
@@ -99,3 +116,19 @@ a { color: var(--gold-bright); }
 }
 
 [data-reduced-motion='true'] .screen { animation: none; }
+
+/* Desktop-only hints (keyboard shortcuts) are hidden on touch screens. */
+@media (hover: none) and (pointer: coarse) {
+  .keyboard-only { display: none !important; }
+}
+
+/* Shared header for sub-screens. */
+.back {
+  min-height: 44px;
+}
+
+/* In the Android app the game should feel like an app, not a web page. */
+[data-native='true'] body {
+  -webkit-user-select: none;
+  user-select: none;
+}
