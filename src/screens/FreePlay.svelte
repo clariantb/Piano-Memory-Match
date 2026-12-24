@@ -1,21 +1,29 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
+  import { get } from 'svelte/store';
+  import ScreenHeader from '../components/ScreenHeader.svelte';
   import WaveformViz from '../components/WaveformViz.svelte';
   import { currentScreen, selectedInstrument } from '../lib/stores/gameStore';
-  import { selectInstrument, playNote } from '../lib/stores/audioStore';
+  import { selectInstrument, playNote, audioState } from '../lib/stores/audioStore';
   import { INSTRUMENTS, getInstrumentMeta } from '../lib/audio/instruments';
   import { CHROMATIC_2_OCT, noteLabel } from '../lib/audio/notes';
   import type { InstrumentId } from '../lib/types';
 
   $: meta = getInstrumentMeta($selectedInstrument);
 
-  async function pickInstrument(id: InstrumentId) {
+  function pickInstrument(id: InstrumentId) {
     selectedInstrument.set(id);
-    await selectInstrument(id);
+    void selectInstrument(id);
   }
 
   function play(note: string) {
-    playNote(note);
+    void playNote(note);
+  }
+
+  // Fingers and the mouse play on pointerdown. The Enter key and screen readers only
+  // send a click, which then has no click count.
+  function handleClick(e: MouseEvent, note: string) {
+    if (e.detail === 0) play(note);
   }
 
   const KEY_MAP: Record<string, string> = {
@@ -26,7 +34,7 @@
   };
 
   function handleKey(e: KeyboardEvent) {
-    if (e.repeat) return;
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const note = KEY_MAP[e.key.toLowerCase()];
     if (note) {
       e.preventDefault();
@@ -36,8 +44,13 @@
     }
   }
 
+  let picker: HTMLElement;
+
   onMount(() => {
+    void selectInstrument(get(selectedInstrument));
     window.addEventListener('keydown', handleKey);
+    // On phones the picker is one scrolling row, with the last instruments out of view.
+    picker.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   });
   onDestroy(() => {
     window.removeEventListener('keydown', handleKey);
@@ -54,21 +67,17 @@
 </script>
 
 <section class="screen page">
-  <header>
-    <button class="back" on:click={() => currentScreen.set('main-menu')}>← Menu</button>
-    <div class="eyebrow">Improvise</div>
-    <h1>Free Play</h1>
-    <p class="lede">
-      Tap the keys to play<span class="keyboard-only">, or use your computer keyboard (A–K, white keys)</span>.
-    </p>
-  </header>
+  <ScreenHeader eyebrow="Improvise" title="Free Play">
+    Tap the keys to play<span class="keyboard-only">, or use your computer keyboard (A–K, white keys)</span>.
+  </ScreenHeader>
 
-  <div class="picker">
+  <div class="picker" bind:this={picker}>
     {#each INSTRUMENTS as inst}
       <button
-        class="chip"
+        class="chip press"
         class:active={$selectedInstrument === inst.id}
         style:--accent={inst.accent}
+        aria-pressed={$selectedInstrument === inst.id}
         on:click={() => pickInstrument(inst.id)}
       >
         <span class="ico">{inst.symbol}</span>
@@ -81,11 +90,21 @@
     <WaveformViz height={80} color={meta.accent} />
   </div>
 
-  <div class="keyboard" style:--whites={whites.length}>
+  {#if $audioState.failed}
+    <p class="error" role="alert">
+      Couldn't load this instrument. Tap it to try again.
+    </p>
+  {/if}
+
+  <div class="keyboard" class:tuning={!$audioState.current} style:--whites={whites.length}>
     <div class="keys">
       <div class="naturals">
         {#each whites as note}
-          <button class="key natural" on:pointerdown={() => play(note)}>
+          <button
+            class="key natural"
+            on:pointerdown={() => play(note)}
+            on:click={(e) => handleClick(e, note)}
+          >
             <span>{noteLabel(note)}</span>
           </button>
         {/each}
@@ -95,6 +114,7 @@
           class="key sharp"
           style:--slot={s.slot}
           on:pointerdown={() => play(s.note)}
+          on:click={(e) => handleClick(e, s.note)}
         >
           <span>{s.label}</span>
         </button>
@@ -105,26 +125,11 @@
 
 <style>
   .page {
+    --side: 24px;
     max-width: 1000px;
     margin: 0 auto;
-    padding: 32px 24px 80px;
+    padding: 0 var(--side) 80px;
     width: 100%;
-  }
-  header { text-align: center; margin-bottom: 28px; position: relative; }
-  .back {
-    position: absolute; left: 0; top: 0;
-    color: var(--ivory-dim);
-    font-size: 14px; padding: 8px 12px; border-radius: 6px;
-  }
-  .back:hover { color: var(--gold-bright); }
-  .eyebrow {
-    font-size: 11px; letter-spacing: 4px; text-transform: uppercase;
-    color: var(--gold); margin-bottom: 8px;
-  }
-  h1 { font-size: clamp(32px, 5vw, 44px); margin: 0; }
-  .lede {
-    font-family: var(--font-serif); font-style: italic; color: var(--ivory-dim);
-    margin: 8px 0 0;
   }
 
   .picker {
@@ -145,16 +150,19 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    transition: all var(--transition);
+    transition: var(--transition);
+    transition-property: background-color, border-color, color, scale;
   }
   .chip .ico {
     color: var(--accent);
     font-family: var(--font-serif);
     font-size: 16px;
   }
-  .chip:hover {
-    border-color: var(--accent);
-    color: var(--ivory);
+  @media (hover: hover) {
+    .chip:hover {
+      border-color: var(--accent);
+      color: var(--ivory);
+    }
   }
   .chip.active {
     background: var(--accent);
@@ -181,8 +189,16 @@
     max-width: 760px;
     margin: 0 auto;
   }
+  .keyboard.tuning .keys { opacity: 0.45; }
+  .error {
+    margin: 0 0 16px;
+    font-size: 14px;
+    color: var(--gold-bright);
+    text-align: center;
+  }
   .keys {
     position: relative;
+    transition: opacity var(--transition);
   }
   .naturals {
     display: flex;
@@ -237,24 +253,41 @@
     box-shadow: 0 2px 0 #0a0502;
   }
 
+  /* Phones: one scrolling row of instruments, and the keys take the height that is left.
+     Dragging on a key plays it, so a keyboard that ran off the screen would be hard to scroll to. */
+  @media (max-width: 480px), (max-height: 560px) {
+    .page {
+      display: flex;
+      flex-direction: column;
+      height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+      padding-bottom: 16px;
+    }
+    .picker {
+      flex-shrink: 0;
+      flex-wrap: nowrap;
+      justify-content: flex-start;
+      overflow-x: auto;
+      /* Out to the screen edge, so a chip that is cut off reads as more to come. */
+      margin: 0 calc(-1 * var(--side)) 12px;
+      padding: 0 var(--side) 4px;
+    }
+    .chip { flex-shrink: 0; }
+    .keyboard { flex: 0 1 222px; min-height: 120px; }
+    .keys, .naturals, .key.natural { height: 100%; }
+  }
+
   /* Narrow phones in portrait: tighter keys, smaller labels. */
   @media (max-width: 480px) {
-    .page { padding: 20px 12px 32px; }
+    .page { --side: 12px; }
     .keyboard { --gap: 2px; }
     .key.natural { font-size: 12px; padding-bottom: 8px; }
     .key.sharp { font-size: 9px; padding-bottom: 6px; }
     .chip { padding: 8px 12px; }
   }
 
-  /* Phones in landscape: compact header, no waveform, keys fill the rest. */
+  /* Phones in landscape: every bit of height goes to the keys. */
   @media (max-height: 560px) {
-    .page { padding-top: 12px; padding-bottom: 16px; }
-    header { margin-bottom: 12px; }
-    .eyebrow, .lede { display: none; }
-    h1 { font-size: 26px; }
-    .picker { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; margin-bottom: 12px; padding-bottom: 4px; }
-    .chip { flex-shrink: 0; }
     .viz-wrap { display: none; }
-    .key.natural { height: clamp(110px, 52vh, 200px); }
+    .keyboard { padding: 10px; }
   }
 </style>

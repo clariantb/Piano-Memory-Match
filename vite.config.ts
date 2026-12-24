@@ -31,7 +31,7 @@ export default defineConfig({
       },
       workbox: {
         // App shell, fonts and piano samples are precached so the game opens offline.
-        // The other instruments' samples (~28 MB) are cached the first time each is played.
+        // The other instruments' samples (~10 MB) are cached the first time each is played.
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}', 'sounds/**/*.mp3'],
         runtimeCaching: [
           {

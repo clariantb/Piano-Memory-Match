@@ -46,6 +46,8 @@ body {
     var(--walnut);
   color: var(--ivory);
   font-family: var(--font-sans);
+  /* The serif's default figures are old-style: its 0 looks like an "o" and its 1 like an "i". */
+  font-variant-numeric: lining-nums;
   line-height: 1.6;
   overflow-x: hidden;
 }
@@ -75,6 +77,24 @@ body::before {
     env(safe-area-inset-left);
 }
 
+/* Long screens scroll behind the phone's status bar and would run into its clock and icons. */
+#app::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 10;
+  height: env(safe-area-inset-top);
+  background: var(--walnut-deep);
+  /* Only there once something has scrolled up behind it. */
+  opacity: 0;
+  animation: appear linear both;
+  animation-timeline: scroll(root);
+  animation-range: 0 24px;
+}
+@keyframes appear {
+  to { opacity: 1; }
+}
+
 h1, h2, h3, h4 {
   font-family: var(--font-serif);
   font-weight: 600;
@@ -84,6 +104,7 @@ h1, h2, h3, h4 {
 
 button {
   font-family: var(--font-sans);
+  font-variant-numeric: inherit;
   cursor: pointer;
   border: none;
   background: none;
@@ -100,7 +121,23 @@ button:focus-visible {
   border-radius: 6px;
 }
 
+/* Touch screens have no hover, so this is what shows that a tap landed. */
+.press:active:not(:disabled) {
+  scale: 0.97;
+  transition-duration: 0ms;
+}
+
 a { color: var(--gold-bright); }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 .serif { font-family: var(--font-serif); }
 .italic { font-style: italic; }
@@ -120,11 +157,6 @@ a { color: var(--gold-bright); }
 /* Desktop-only hints (keyboard shortcuts) are hidden on touch screens. */
 @media (hover: none) and (pointer: coarse) {
   .keyboard-only { display: none !important; }
-}
-
-/* Shared header for sub-screens. */
-.back {
-  min-height: 44px;
 }
 
 /* In the Android app the game should feel like an app, not a web page. */

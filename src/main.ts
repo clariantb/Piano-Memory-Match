@@ -10,6 +10,7 @@ import './app.css';
 import App from './App.svelte';
 import { inject } from '@vercel/analytics';
 import { initPlatform, isNative } from './lib/native';
+import { currentScreen } from './lib/stores/gameStore';
 
 const target = document.getElementById('app');
 if (!target) throw new Error('Missing #app root element');
@@ -24,6 +25,15 @@ if (!isNative) {
   // The service worker makes the website installable and playable offline.
   // The Android app already bundles every file, so it doesn't need one.
   if (import.meta.env.PROD) {
-    void import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true }));
+    void import('virtual:pwa-register').then(({ registerSW }) =>
+      registerSW({
+        immediate: true,
+        // A new version needs a reload. Wait for the main menu, or it would wipe a game.
+        onNeedReload: () =>
+          currentScreen.subscribe((screen) => {
+            if (screen === 'main-menu') location.reload();
+          })
+      })
+    );
   }
 }

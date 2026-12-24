@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import Button from '../components/Button.svelte';
   import {
     currentScreen,
@@ -18,9 +19,25 @@
     endGame();
     currentScreen.set('main-menu');
   }
+
+  let dialog: HTMLElement;
+  onMount(() => {
+    const before = document.activeElement;
+    dialog.focus();
+    return () => {
+      if (before instanceof HTMLElement) before.focus();
+    };
+  });
 </script>
 
-<div class="overlay" role="dialog" aria-modal="true" aria-label="Game paused">
+<div
+  class="overlay"
+  role="dialog"
+  aria-modal="true"
+  aria-label="Game paused"
+  tabindex="-1"
+  bind:this={dialog}
+>
   <div class="panel">
     <div class="eyebrow">Intermission</div>
     <h2>Paused</h2>
@@ -39,12 +56,14 @@
     background: rgba(15, 9, 5, 0.78);
     backdrop-filter: blur(6px);
     display: flex;
-    align-items: center;
-    justify-content: center;
+    /* In a very short window, like Android's split screen, the menu scrolls. */
+    overflow-y: auto;
     z-index: 100;
     animation: fadeIn var(--transition);
+    outline: none;
   }
   .panel {
+    margin: auto;
     background: linear-gradient(180deg, var(--walnut-light) 0%, var(--walnut) 100%);
     border: 1px solid var(--gold-dim);
     border-radius: 12px;

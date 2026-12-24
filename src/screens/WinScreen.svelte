@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
   import { get } from 'svelte/store';
   import Button from '../components/Button.svelte';
   import Confetti from '../components/Confetti.svelte';
@@ -11,15 +11,33 @@
     newGame,
     endGame
   } from '../lib/stores/gameStore';
-  import { playNote } from '../lib/stores/audioStore';
+  import { playNote, type NoteOptions } from '../lib/stores/audioStore';
   import { getInstrumentMeta } from '../lib/audio/instruments';
-  import { getDifficulty, starRating, formatTime, findBestScore } from '../lib/game/scoring';
+  import {
+    DIFFICULTIES,
+    getDifficulty,
+    starRating,
+    formatTime,
+    findBestScore,
+    isBetterScore
+  } from '../lib/game/scoring';
   import { loadScores } from '../lib/storage';
+  import type { DifficultyId } from '../lib/types';
 
   $: meta = getInstrumentMeta($selectedInstrument);
   $: config = getDifficulty($selectedDifficulty);
   $: stars = $game ? starRating($game.moves, config.parMoves) : 1;
-  $: best = findBestScore(loadScores(), $selectedInstrument, $selectedDifficulty);
+  $: harder = DIFFICULTIES[DIFFICULTIES.indexOf(config) + 1];
+
+  // The game just finished is already saved, as the newest score.
+  const scores = loadScores();
+  const result = scores[scores.length - 1];
+  const previousBest = findBestScore(
+    scores.slice(0, -1),
+    get(selectedInstrument),
+    get(selectedDifficulty)
+  );
+  const isNewBest = previousBest !== undefined && isBetterScore(result, previousBest);
 
   let confettiActive = false;
 
@@ -28,24 +46,37 @@
     playFanfare();
   });
 
+  let noteTimers: ReturnType<typeof setTimeout>[] = [];
+
+  function stopNotes() {
+    noteTimers.forEach(clearTimeout);
+  }
+  // Notes still to come would otherwise sound over the next game.
+  onDestroy(stopNotes);
+
+  function playNotes(notes: string[], gapMs: number, options: (i: number) => NoteOptions) {
+    stopNotes();
+    noteTimers = notes.map((note, i) =>
+      setTimeout(() => void playNote(note, options(i)), i * gapMs)
+    );
+  }
+
   function playFanfare() {
-    const fanfare = ['C4', 'E4', 'G4', 'C5'];
-    fanfare.forEach((n, i) => {
-      setTimeout(() => playNote(n, undefined, '4n'), i * 220);
-    });
+    // A chord building up over silence: only the first note cuts off the last card's.
+    playNotes(['C4', 'E4', 'G4', 'C5'], 220, (i) => ({ solo: i === 0, length: '4n' }));
   }
 
   function replayMelody() {
     const state = get(game);
     if (!state) return;
-    state.matchHistory.forEach((pairId, i) => {
-      const card = state.cards.find((c) => c.pairId === pairId);
-      if (card) setTimeout(() => playNote(card.note), i * 360);
-    });
+    const melody = state.matchHistory.map(
+      (pairId) => state.cards.find((c) => c.pairId === pairId)!.note
+    );
+    playNotes(melody, 360, () => ({ solo: true }));
   }
 
-  function playAgain() {
-    newGame($selectedInstrument, $selectedDifficulty);
+  function play(difficulty: DifficultyId) {
+    newGame($selectedInstrument, difficulty);
     currentScreen.set('game');
   }
 
@@ -64,7 +95,7 @@
       You matched all {$game.totalPairs} pairs on the <span style:color={meta.accent}>{meta.name}</span>.
     </p>
 
-    <div class="stars" aria-label="{stars} of 3 stars">
+    <div class="stars" role="img" aria-label="{stars} of 3 stars">
       {#each Array(3) as _, i}
         <span class="star" class:lit={i < stars}>★</span>
       {/each}
@@ -77,7 +108,7 @@
       </div>
       <div>
         <dt>Moves</dt>
-        <dd>{$game.moves} <span class="par">/ par {config.parMoves}</span></dd>
+        <dd>{$game.moves} <span class="goal">/ goal {config.parMoves}</span></dd>
       </div>
       <div>
         <dt>Difficulty</dt>
@@ -85,13 +116,18 @@
       </div>
     </dl>
 
-    {#if best && (best.timeMs !== $game.elapsedMs || best.moves !== $game.moves)}
-      <p class="best">Personal best: <strong>{formatTime(best.timeMs)}</strong> · <strong>{best.moves}</strong> moves · {best.stars}★</p>
+    {#if isNewBest}
+      <p class="best"><strong>New personal best!</strong></p>
+    {:else if previousBest}
+      <p class="best">Personal best: <strong>{previousBest.moves}</strong> moves · <strong>{formatTime(previousBest.timeMs)}</strong> · {previousBest.stars}★</p>
     {/if}
 
     <div class="actions">
+      <Button variant="primary" on:click={() => play(config.id)}>Play Again</Button>
+      {#if harder}
+        <Button variant="secondary" on:click={() => play(harder.id)}>Next: {harder.label} →</Button>
+      {/if}
       <Button variant="secondary" on:click={replayMelody}>♪ Replay melody</Button>
-      <Button variant="primary" on:click={playAgain}>Play Again</Button>
       <Button variant="ghost" on:click={home}>Main Menu</Button>
     </div>
   </section>
@@ -170,7 +206,7 @@
     color: var(--ivory);
     margin: 0;
   }
-  .par { color: var(--ivory-dim); font-size: 14px; }
+  .goal { color: var(--ivory-dim); font-size: 14px; }
 
   .best {
     font-family: var(--font-serif);
@@ -189,10 +225,18 @@
     margin-top: 12px;
   }
 
-  @media (max-width: 420px) {
+  @media (max-width: 480px) {
     .win { padding: 32px 16px 40px; }
     .stats { gap: 18px; padding: 16px 18px; }
     dd { font-size: 19px; }
+  }
+
+  /* Most phones: less air, so the buttons show without scrolling. */
+  @media (max-height: 800px) {
+    h1 { line-height: 1.1; }
+    .stars { margin: 4px 0; }
+    .star { line-height: 1; }
+    .stats, .best { margin: 0; }
   }
 
   /* Phones in landscape: results on the left, actions on the right. */
@@ -201,8 +245,8 @@
       max-width: 820px;
       padding: 16px 24px;
       display: grid;
-      grid-template-columns: 1fr 260px;
-      column-gap: 32px;
+      grid-template-columns: minmax(0, 1fr) 200px;
+      column-gap: 20px;
       row-gap: 6px;
       align-content: center;
       justify-items: center;
@@ -210,8 +254,8 @@
     .win > :not(.actions) { grid-column: 1; }
     .actions { grid-column: 2; grid-row: 1 / span 6; align-self: center; margin-top: 0; }
     h1 { font-size: 44px; }
-    .stars { margin: 4px 0; }
+    .subtitle { font-size: 16px; }
     .star { font-size: 34px; }
-    .stats { margin: 0; padding: 12px 20px; }
+    .stats { padding: 8px 14px; gap: 16px; }
   }
 </style>

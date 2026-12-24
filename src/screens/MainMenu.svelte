@@ -1,15 +1,29 @@
 <script lang="ts">
-  import Button from '../components/Button.svelte';
-  import { currentScreen } from '../lib/stores/gameStore';
-  import { ensureAudio } from '../lib/audio/engine';
-  import { selectInstrument } from '../lib/stores/audioStore';
-  import { selectedInstrument } from '../lib/stores/gameStore';
+  import { onMount } from 'svelte';
   import { get } from 'svelte/store';
+  import Button from '../components/Button.svelte';
+  import { continueGame, currentScreen, newGame, savedGame } from '../lib/stores/gameStore';
+  import { selectInstrument } from '../lib/stores/audioStore';
+  import { getInstrumentMeta } from '../lib/audio/instruments';
+  import { getDifficulty } from '../lib/game/scoring';
+  import { loadSetup } from '../lib/storage';
+  import type { Setup } from '../lib/types';
 
-  async function start(target: 'instrument-select' | 'free-play') {
-    await ensureAudio();
-    await selectInstrument(get(selectedInstrument));
-    currentScreen.set(target);
+  const lastSetup = loadSetup();
+
+  onMount(() => {
+    // The top button goes straight into a game, so have its instrument ready.
+    const next = get(savedGame) ?? lastSetup;
+    if (next) void selectInstrument(next.instrument);
+  });
+
+  function describe({ instrument, difficulty }: Setup): string {
+    return `${getInstrumentMeta(instrument).name} · ${getDifficulty(difficulty).label}`;
+  }
+
+  function play({ instrument, difficulty }: Setup) {
+    newGame(instrument, difficulty);
+    currentScreen.set('game');
   }
 </script>
 
@@ -24,10 +38,28 @@
   </header>
 
   <nav class="actions">
-    <Button variant="primary" fullWidth on:click={() => start('instrument-select')}>
-      Play
+    {#if $savedGame}
+      <Button variant="primary" fullWidth on:click={continueGame}>
+        <span class="two-lines">
+          Continue Game
+          <small>
+            {describe($savedGame)} · {$savedGame.state.matchedPairs} of {$savedGame.state.totalPairs} matched
+          </small>
+        </span>
+      </Button>
+    {:else if lastSetup}
+      <Button variant="primary" fullWidth on:click={() => play(lastSetup)}>
+        <span class="two-lines">Play<small>{describe(lastSetup)}</small></span>
+      </Button>
+    {/if}
+    <Button
+      variant={$savedGame || lastSetup ? 'secondary' : 'primary'}
+      fullWidth
+      on:click={() => currentScreen.set('instrument-select')}
+    >
+      {$savedGame ? 'New Game' : lastSetup ? 'Change Instrument or Level' : 'Play'}
     </Button>
-    <Button variant="secondary" fullWidth on:click={() => start('free-play')}>
+    <Button variant="secondary" fullWidth on:click={() => currentScreen.set('free-play')}>
       Free Play
     </Button>
     <Button variant="secondary" fullWidth on:click={() => currentScreen.set('high-scores')}>
@@ -104,6 +136,24 @@
     flex-direction: column;
     gap: 10px;
   }
+  .two-lines {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.35;
+  }
+  .two-lines small {
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+
+  /* Phones and laptops: less air around the title, so the whole menu shows without scrolling. */
+  @media (max-width: 480px), (max-height: 860px) {
+    .menu { padding: 24px 24px 32px; gap: min(48px, 5vh); }
+  }
+  @media (max-height: 740px) {
+    .flourish { display: none; }
+  }
 
   /* Phones in landscape: title on the left, buttons on the right. */
   @media (orientation: landscape) and (max-height: 560px) {
@@ -118,7 +168,6 @@
     .eyebrow { margin-bottom: 0; }
     h1 { font-size: 40px; }
     .subtitle { font-size: 15px; }
-    .flourish { display: none; }
     .actions { flex: 0 0 260px; gap: 8px; }
   }
 </style>

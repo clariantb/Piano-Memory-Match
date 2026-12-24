@@ -1,40 +1,49 @@
 <script lang="ts">
   import type { Card } from '../lib/types';
   import type { InstrumentMeta } from '../lib/types';
-  import { noteLabel } from '../lib/audio/notes';
+  import { noteLabel, noteOctave, spokenNote } from '../lib/audio/notes';
+  import MusicSymbol from './MusicSymbol.svelte';
 
   export let card: Card;
   export let meta: InstrumentMeta;
+  /** Place on the board, counting from 1. */
+  export let position: number;
   export let matchByEar = false;
   export let showLabels = true;
-  export let disabled = false;
+  export let showOctave = false;
 
   $: revealed = card.state === 'revealed';
   $: matched = card.state === 'matched';
   $: hideFace = matchByEar && !matched;
-  $: faceText = hideFace ? meta.symbol : showLabels ? noteLabel(card.note) : '·';
+  $: octave = showOctave && showLabels ? noteOctave(card.note) : '';
+  $: spokenFace = hideFace || !showLabels ? 'face up' : spokenNote(card.note, showOctave);
 </script>
 
 <button
   class="card"
   class:flipped={revealed || matched}
   class:matched
-  class:hide-face={hideFace}
-  disabled={disabled || matched}
-  aria-label={`Card ${card.id + 1}${matched ? ', matched' : revealed ? ', revealed' : ''}`}
+  aria-label={`Card ${position}, ${revealed || matched ? spokenFace : 'face down'}${matched ? ', matched' : ''}`}
   on:click
+  on:touchend
   on:keydown
 >
   <div class="inner">
     <div class="face back" style:background={meta.cardBackGradient}>
-      <span class="monogram" style:color={meta.accent}>{meta.cardBackMonogram}</span>
+      <div class="symbol" style:color={meta.accent}>
+        <MusicSymbol symbol={meta.cardBackMonogram} />
+      </div>
       <span class="filigree tl">◆</span>
       <span class="filigree tr">◆</span>
       <span class="filigree bl">◆</span>
       <span class="filigree br">◆</span>
     </div>
     <div class="face front">
-      <span class="note">{faceText}</span>
+      {#if hideFace}
+        <div class="symbol"><MusicSymbol symbol={meta.symbol} /></div>
+      {:else}
+        <span class="note">{showLabels ? noteLabel(card.note) : '·'}{#if octave}<small>{octave}</small>{/if}</span>
+      {/if}
       {#if matched}
         <span class="match-mark">✓</span>
       {/if}
@@ -56,9 +65,9 @@
     /* Sizes inside the card scale with the card itself (cqmin units). */
     container-type: size;
   }
-  .card:disabled { cursor: default; }
+  .card.matched { cursor: default; }
   @media (hover: hover) {
-    .card:not(:disabled):not(.flipped):hover .inner { transform: translateY(-2px) scale(1.01); }
+    .card:not(.flipped):hover .inner { transform: translateY(-2px) scale(1.01); }
   }
   .card.flipped .inner { transform: rotateY(180deg); }
 
@@ -104,12 +113,10 @@
     pointer-events: none;
   }
 
-  .monogram {
-    font-family: var(--font-serif);
-    font-size: clamp(18px, 42cqmin, 60px);
-    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+  .symbol {
+    width: 54cqw;
+    height: 52cqh;
     z-index: 1;
-    line-height: 1;
   }
 
   .filigree {
@@ -143,18 +150,19 @@
     font-size: clamp(16px, 38cqmin, 52px);
     line-height: 1;
   }
-
-  .hide-face.flipped .front {
-    background: linear-gradient(180deg, #2a1a0f 0%, #1a0f08 100%);
-    color: var(--gold-bright);
-    border-color: var(--gold);
+  .front small {
+    font-size: 0.5em;
+    vertical-align: sub;
+    margin-left: 0.08em;
   }
-  .hide-face .front .note { font-family: var(--font-serif); }
 
   .matched .front {
     background: linear-gradient(180deg, #f5ecd9 0%, #d4c894 100%);
     border-color: var(--gold-bright);
     box-shadow: 0 0 0 2px var(--gold-bright), 0 8px 24px rgba(201, 165, 92, 0.35);
+    /* After a moment to enjoy it, a found pair steps back so the card just turned stands out. */
+    opacity: var(--matched-opacity, 0.45);
+    transition: opacity var(--flip-duration) var(--matched-delay, 500ms);
   }
 
   .match-mark {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import Button from '../components/Button.svelte';
+  import ScreenHeader from '../components/ScreenHeader.svelte';
   import { currentScreen } from '../lib/stores/gameStore';
   import { loadScores } from '../lib/storage';
   import { INSTRUMENTS } from '../lib/audio/instruments';
@@ -9,12 +10,9 @@
 </script>
 
 <section class="screen page">
-  <header>
-    <button class="back" on:click={() => currentScreen.set('main-menu')}>← Menu</button>
-    <div class="eyebrow">The Programme</div>
-    <h1>High Scores</h1>
-    <p class="lede">Best performance per instrument &amp; difficulty.</p>
-  </header>
+  <ScreenHeader eyebrow="The Programme" title="High Scores">
+    Best performance per instrument &amp; difficulty.
+  </ScreenHeader>
 
   {#if scores.length === 0}
     <div class="empty">
@@ -45,8 +43,9 @@
                   {#if best}
                     <div class="cell">
                       <span class="stars">{'★'.repeat(best.stars)}<span class="dim">{'★'.repeat(3 - best.stars)}</span></span>
+                      <!-- Moves first: they decide which game was best, time only breaks a tie. -->
+                      <span class="moves">{best.moves} <small>moves</small></span>
                       <span class="time">{formatTime(best.timeMs)}</span>
-                      <span class="moves">{best.moves} moves</span>
                     </div>
                   {:else}
                     <span class="dash">—</span>
@@ -65,29 +64,13 @@
   .page {
     max-width: 980px;
     margin: 0 auto;
-    padding: 32px 24px 80px;
+    padding: 0 24px 80px;
     width: 100%;
-  }
-  header { text-align: center; margin-bottom: 36px; position: relative; }
-  .back {
-    position: absolute; left: 0; top: 0;
-    color: var(--ivory-dim);
-    font-size: 14px; padding: 8px 12px; border-radius: 6px;
-  }
-  .back:hover { color: var(--gold-bright); }
-  .eyebrow {
-    font-size: 11px; letter-spacing: 4px; text-transform: uppercase;
-    color: var(--gold); margin-bottom: 8px;
-  }
-  h1 { font-size: clamp(32px, 5vw, 44px); margin: 0; }
-  .lede {
-    font-family: var(--font-serif); font-style: italic; color: var(--ivory-dim);
-    margin: 8px 0 0;
   }
 
   .empty {
     text-align: center;
-    padding: 60px 20px;
+    padding: clamp(12px, 6vh, 60px) 20px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -103,7 +86,6 @@
   table {
     width: 100%;
     border-collapse: collapse;
-    min-width: 600px;
   }
   th {
     background: rgba(201, 165, 92, 0.12);
@@ -141,12 +123,28 @@
   }
   .stars { color: var(--gold-bright); }
   .stars .dim { color: rgba(201, 165, 92, 0.2); }
-  .time { font-family: var(--font-serif); font-size: 16px; color: var(--ivory); }
-  .moves { color: var(--ivory-dim); font-size: 12px; }
+  .moves { font-family: var(--font-serif); font-size: 16px; color: var(--ivory); }
+  .moves small { font-family: var(--font-sans); font-size: 11px; color: var(--ivory-dim); }
+  .time { color: var(--ivory-dim); font-size: 12px; }
   .dash { color: var(--ivory-dim); opacity: 0.4; }
 
-  @media (max-width: 420px) {
-    .page { padding: 20px 12px 40px; }
-    th, td { padding: 10px 10px; }
+  /* All four difficulties fit side by side: a table cut off at the edge of a phone looks complete. */
+  @media (max-width: 680px) {
+    table { table-layout: fixed; }
+    th, td { padding: 10px 0 10px 4px; }
+    th {
+      font-size: 10px;
+      letter-spacing: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    th:first-child { width: 28.5%; }
+    th:first-child, .inst { padding-left: 6px; }
+    .inst { font-size: 15px; }
+    .symbol { display: block; margin: 0; }
+  }
+
+  @media (max-width: 480px) {
+    .page { padding: 0 12px 40px; }
   }
 </style>

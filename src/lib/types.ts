@@ -1,14 +1,17 @@
-export type InstrumentId =
-  | 'piano'
-  | 'guitar'
-  | 'violin'
-  | 'cello'
-  | 'flute'
-  | 'trumpet'
-  | 'saxophone'
-  | 'harp'
-  | 'xylophone'
-  | 'synth';
+export const INSTRUMENT_IDS = [
+  'piano',
+  'guitar',
+  'violin',
+  'cello',
+  'flute',
+  'trumpet',
+  'saxophone',
+  'harp',
+  'xylophone',
+  'synth'
+] as const;
+
+export type InstrumentId = (typeof INSTRUMENT_IDS)[number];
 
 export type DifficultyId = 'easy' | 'medium' | 'hard' | 'expert';
 
@@ -56,7 +59,8 @@ export interface GameState {
   totalPairs: number;
   startedAt: number | null;
   elapsedMs: number;
-  lastMatch: { firstIndex: number; secondIndex: number } | null;
+  /** The two cards turned most recently, matching or not, so they can be heard again. */
+  lastPair: readonly [number, number] | null;
   matchHistory: number[];
   /** Phase to return to when a paused game resumes. */
   resumePhase?: 'idle' | 'firstFlipped';
@@ -80,9 +84,22 @@ export interface Settings {
   theme: 'concert-hall' | 'modern-flat';
 }
 
+/** An instrument and difficulty to play. */
+export interface Setup {
+  instrument: InstrumentId;
+  difficulty: DifficultyId;
+}
+
+/** An unfinished game, kept so it survives leaving it or Android closing the app. */
+export interface SavedGame extends Setup {
+  state: GameState;
+}
+
 export interface PersistedData {
   schemaVersion: number;
   settings: Settings;
+  /** What was played last, or null before the first game. */
+  setup: Setup | null;
   scores: ScoreEntry[];
 }
 

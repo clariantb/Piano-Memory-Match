@@ -27,19 +27,30 @@ export function createGame({ notes, pairs, seed }: CreateGameInput): GameState {
     totalPairs: pairs,
     startedAt: null,
     elapsedMs: 0,
-    lastMatch: null,
+    lastPair: null,
     matchHistory: []
   };
 }
 
+/** Whether the two cards on show belong together. */
+export function isMatch(state: GameState): boolean {
+  if (state.firstIndex === null || state.secondIndex === null) return false;
+  return state.cards[state.firstIndex].pairId === state.cards[state.secondIndex].pairId;
+}
+
 export function flipCard(state: GameState, index: number, now: number = Date.now()): GameState {
   if (index < 0 || index >= state.cards.length) return state;
-  if (state.phase === 'resolving' || state.phase === 'won' || state.phase === 'paused') return state;
+  if (state.phase === 'won' || state.phase === 'paused') return state;
+  // Tapping while a pair is on show settles that pair at once and starts the
+  // next turn, so a quick player never has to wait. After a miss that includes
+  // the two cards on show: the tapped one simply stays up.
+  if (state.phase === 'resolving') return flipCard(resolve(state, now), index, now);
   const card = state.cards[index];
   if (card.state !== 'face-down') return state;
 
   const cards = state.cards.map((c, i) => (i === index ? { ...c, state: 'revealed' as const } : c));
-  const startedAt = state.startedAt ?? now;
+  // The clock starts with the first card, or goes on with it in a saved game.
+  const startedAt = state.startedAt ?? now - state.elapsedMs;
 
   if (state.phase === 'idle') {
     return { ...state, cards, phase: 'firstFlipped', firstIndex: index, startedAt };
@@ -51,6 +62,7 @@ export function flipCard(state: GameState, index: number, now: number = Date.now
       cards,
       phase: 'resolving',
       secondIndex: index,
+      lastPair: [state.firstIndex!, index],
       moves: state.moves + 1,
       startedAt
     };
@@ -59,14 +71,9 @@ export function flipCard(state: GameState, index: number, now: number = Date.now
 }
 
 export function resolve(state: GameState, now: number = Date.now()): GameState {
-  if (state.phase !== 'resolving') return state;
-  if (state.firstIndex === null || state.secondIndex === null) return state;
+  if (state.phase !== 'resolving' || state.firstIndex === null) return state;
 
-  const a = state.cards[state.firstIndex];
-  const b = state.cards[state.secondIndex];
-  const isMatch = a.pairId === b.pairId;
-
-  if (isMatch) {
+  if (isMatch(state)) {
     const cards = state.cards.map((c, i) =>
       i === state.firstIndex || i === state.secondIndex ? { ...c, state: 'matched' as const } : c
     );
@@ -79,8 +86,7 @@ export function resolve(state: GameState, now: number = Date.now()): GameState {
       firstIndex: null,
       secondIndex: null,
       matchedPairs,
-      lastMatch: { firstIndex: state.firstIndex, secondIndex: state.secondIndex },
-      matchHistory: [...state.matchHistory, a.pairId],
+      matchHistory: [...state.matchHistory, state.cards[state.firstIndex].pairId],
       elapsedMs: won && state.startedAt !== null ? now - state.startedAt : state.elapsedMs
     };
   }
@@ -93,8 +99,7 @@ export function resolve(state: GameState, now: number = Date.now()): GameState {
     cards,
     phase: 'idle',
     firstIndex: null,
-    secondIndex: null,
-    lastMatch: null
+    secondIndex: null
   };
 }
 
@@ -104,7 +109,8 @@ export function pause(state: GameState, now: number = Date.now()): GameState {
   const settled = state.phase === 'resolving' ? resolve(state, now) : state;
   if (settled.phase === 'won') return settled;
   const resumePhase = settled.phase === 'firstFlipped' ? 'firstFlipped' : 'idle';
-  return { ...settled, phase: 'paused', resumePhase };
+  // Bring the clock up to date first: resuming continues from elapsedMs.
+  return { ...tick(settled, now), phase: 'paused', resumePhase };
 }
 
 export function resume(state: GameState, now: number = Date.now()): GameState {

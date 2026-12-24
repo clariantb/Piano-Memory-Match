@@ -3,7 +3,9 @@ import { App } from '@capacitor/app';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { get } from 'svelte/store';
-import { currentScreen, game, pauseGame, resumeGame, endGame } from './stores/gameStore';
+import { ensureAudio } from './audio/engine';
+import { restAudio } from './stores/audioStore';
+import { currentScreen, game, pauseGame, togglePause, endGame } from './stores/gameStore';
 import type { Screen } from './types';
 
 export const isNative = Capacitor.isNativePlatform();
@@ -22,9 +24,7 @@ const BACK_TARGET: Partial<Record<Screen, Screen | null>> = {
 function handleBack(): void {
   const screen = get(currentScreen);
   if (screen === 'game') {
-    const phase = get(game)?.phase;
-    if (phase === 'paused') resumeGame();
-    else pauseGame();
+    togglePause();
     return;
   }
   if (screen === 'win') {
@@ -44,12 +44,51 @@ function pauseIfPlaying(): void {
   if (phase && phase !== 'paused' && phase !== 'won') pauseGame();
 }
 
-export function initPlatform(): void {
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) pauseIfPlaying();
+/** Back presses in a row that work before the player has to touch the page again. */
+const SPARE_ENTRIES = 3;
+
+/**
+ * Makes the browser's Back button work like Android's, instead of leaving the site.
+ * Past the main menu there are spare history entries for Back to use up. They are
+ * added on a tap: Chrome's Back button skips entries a page adds without one.
+ */
+function initBrowserBack(): void {
+  /** How many of them lie behind the current entry; also kept in the entry itself. */
+  let spare: number = history.state ?? 0;
+
+  const refill = () => {
+    if (get(currentScreen) === 'main-menu') return;
+    while (spare < SPARE_ENTRIES) history.pushState(++spare, '');
+  };
+  // Cards answer the touch and suppress its click.
+  window.addEventListener('click', refill);
+  window.addEventListener('touchend', refill);
+
+  currentScreen.subscribe((screen) => {
+    if (screen === 'main-menu' && spare > 0) history.go(-spare);
   });
 
-  if (!isNative) return;
+  window.addEventListener('popstate', (e) => {
+    const wentBack = (e.state ?? 0) < spare;
+    spare = e.state ?? 0;
+    if (wentBack && get(currentScreen) !== 'main-menu') handleBack();
+  });
+}
+
+export function initPlatform(): void {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      pauseIfPlaying();
+      restAudio();
+    } else {
+      void ensureAudio();
+    }
+  });
+
+  if (!isNative) {
+    initBrowserBack();
+    return;
+  }
   document.documentElement.dataset.native = 'true';
   void App.addListener('backButton', handleBack);
   void App.addListener('pause', pauseIfPlaying);

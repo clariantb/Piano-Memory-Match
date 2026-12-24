@@ -1,9 +1,16 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
+  import { get } from 'svelte/store';
   import Button from '../components/Button.svelte';
-  import { currentScreen } from '../lib/stores/gameStore';
+  import ScreenHeader from '../components/ScreenHeader.svelte';
+  import { currentScreen, selectedInstrument } from '../lib/stores/gameStore';
+  import { playNote, selectInstrument } from '../lib/stores/audioStore';
   import { settings } from '../lib/stores/settingsStore';
   import { clearScores } from '../lib/storage';
   import type { Settings as SettingsT } from '../lib/types';
+
+  // Ready to let the volume be heard.
+  onMount(() => void selectInstrument(get(selectedInstrument)));
 
   function patch<K extends keyof SettingsT>(key: K, value: SettingsT[K]) {
     settings.patch({ [key]: value } as Partial<SettingsT>);
@@ -13,19 +20,18 @@
     patch('reducedMotion', value as SettingsT['reducedMotion']);
   }
 
+  let cleared = false;
+
   function resetScores() {
     if (confirm('Clear all saved scores? This cannot be undone.')) {
       clearScores();
+      cleared = true;
     }
   }
 </script>
 
 <section class="screen settings-page">
-  <header>
-    <button class="back" on:click={() => currentScreen.set('main-menu')}>← Menu</button>
-    <div class="eyebrow">Adjust the Hall</div>
-    <h1>Settings</h1>
-  </header>
+  <ScreenHeader eyebrow="Adjust the Hall" title="Settings" />
 
   <div class="group">
     <h3>Sound</h3>
@@ -39,11 +45,15 @@
         step="0.05"
         value={$settings.volume}
         on:input={(e) => patch('volume', parseFloat(e.currentTarget.value))}
+        on:change={() => void playNote('C4', { solo: true })}
       />
       <span class="value">{Math.round($settings.volume * 100)}%</span>
     </div>
     <div class="row">
-      <label for="mute">Mute</label>
+      <label for="mute">
+        Mute
+        <span class="hint">While the sound is off, cards always show their note names</span>
+      </label>
       <input
         id="mute"
         type="checkbox"
@@ -58,7 +68,7 @@
     <div class="row">
       <label for="ear">
         Match by Ear
-        <span class="hint">Cards stay face-down — match by listening alone</span>
+        <span class="hint">Note names stay hidden until you find the pair</span>
       </label>
       <input
         id="ear"
@@ -70,7 +80,7 @@
     <div class="row">
       <label for="labels">
         Show Note Labels
-        <span class="hint">Display the letter (C, D, …) on revealed cards</span>
+        <span class="hint">Off: no letters on the cards, so you match by sound</span>
       </label>
       <input
         id="labels"
@@ -101,7 +111,9 @@
     <h3>Data</h3>
     <div class="row">
       <label for="reset-btn">Clear all saved scores</label>
-      <button id="reset-btn" class="reset" on:click={resetScores}>Reset</button>
+      <button id="reset-btn" class="reset press" on:click={resetScores} disabled={cleared}>
+        {cleared ? 'Cleared' : 'Reset'}
+      </button>
     </div>
   </div>
 
@@ -114,21 +126,9 @@
   .settings-page {
     max-width: 600px;
     margin: 0 auto;
-    padding: 32px 24px 80px;
+    padding: 0 24px 80px;
     width: 100%;
   }
-  header { text-align: center; margin-bottom: 36px; position: relative; }
-  .back {
-    position: absolute; left: 0; top: 0;
-    color: var(--ivory-dim);
-    font-size: 14px; padding: 8px 12px; border-radius: 6px;
-  }
-  .back:hover { color: var(--gold-bright); }
-  .eyebrow {
-    font-size: 11px; letter-spacing: 4px; text-transform: uppercase;
-    color: var(--gold); margin-bottom: 8px;
-  }
-  h1 { font-size: clamp(32px, 5vw, 44px); margin: 0; }
 
   .group {
     background: rgba(42, 26, 15, 0.5);
@@ -200,8 +200,8 @@
     border-radius: 5px;
     font-size: 13px;
   }
-  .reset:hover {
-    background: rgba(107, 44, 44, 0.4);
+  @media (hover: hover) {
+    .reset:hover { background: rgba(107, 44, 44, 0.4); }
   }
 
   footer {
@@ -210,8 +210,8 @@
     margin-top: 24px;
   }
 
-  @media (max-width: 420px) {
-    .settings-page { padding: 20px 12px 40px; }
+  @media (max-width: 480px) {
+    .settings-page { padding: 0 12px 40px; }
     .group { padding: 16px; }
     input[type='range'] { flex-basis: 120px; min-width: 0; }
   }

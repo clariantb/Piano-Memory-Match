@@ -15,4 +15,19 @@ export function noteLabel(note: string): string {
   return note.replace(/[0-9]+$/, '');
 }
 
+export function noteOctave(note: string): string {
+  return note.slice(noteLabel(note).length);
+}
+
+/** A note's name for screen readers, which don't read "#" as "sharp". */
+export function spokenNote(note: string, withOctave: boolean): string {
+  const name = noteLabel(note).replace('#', ' sharp');
+  return withOctave ? `${name} ${noteOctave(note)}` : name;
+}
+
+/** Whether two of these notes share a letter, like C4 and C5, so a label needs the octave too. */
+export function needOctaves(notes: readonly string[]): boolean {
+  return new Set(notes.map(noteLabel)).size < notes.length;
+}
+
 export const WIN_FANFARE: readonly string[] = ['C5', 'E5', 'G5', 'C6'];

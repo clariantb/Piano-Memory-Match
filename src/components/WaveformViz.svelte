@@ -7,6 +7,10 @@
 
   let canvas: HTMLCanvasElement | undefined;
   let raf: number | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let flat = false;
+  // A flat line isn't repainted, so a new instrument's colour would wait for its first note.
+  $: if (color) flat = false;
 
   function draw() {
     if (!canvas) return;
@@ -15,20 +19,28 @@
     const dpr = window.devicePixelRatio || 1;
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
-    if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
-      canvas.width = w * dpr;
-      canvas.height = h * dpr;
+    // Phones often have a fractional pixel ratio, but canvas sizes are whole
+    // numbers; without rounding the canvas would be rebuilt on every frame.
+    const pixelW = Math.round(w * dpr);
+    const pixelH = Math.round(h * dpr);
+    const resized = canvas.width !== pixelW || canvas.height !== pixelH;
+
+    const data = getAnalyser().getValue() as Float32Array;
+    const silent = data.every((v) => Math.abs(v) < 0.001);
+    // Repainting a flat line at full speed would drain the battery all through the game
+    // for nothing, so while it is silent only listen now and then for the next note.
+    if (silent && flat && !resized) {
+      timer = setTimeout(draw, 50);
+      return;
+    }
+    flat = silent;
+
+    if (resized) {
+      canvas.width = pixelW;
+      canvas.height = pixelH;
       ctx.scale(dpr, dpr);
     }
     ctx.clearRect(0, 0, w, h);
-
-    let data: Float32Array;
-    try {
-      data = getAnalyser().getValue() as Float32Array;
-    } catch {
-      raf = requestAnimationFrame(draw);
-      return;
-    }
 
     const grad = ctx.createLinearGradient(0, 0, w, 0);
     grad.addColorStop(0, 'rgba(201,165,92,0)');
@@ -54,6 +66,7 @@
   });
   onDestroy(() => {
     if (raf !== undefined) cancelAnimationFrame(raf);
+    clearTimeout(timer);
   });
 </script>
 

@@ -84,14 +84,61 @@ describe('flipCard', () => {
     expect(s).toBe(before);
   });
 
-  it('ignores clicks during resolving (race protection)', () => {
+  it('turning a third card settles a miss and starts the next turn', () => {
     let s = newGame();
-    s = flipCard(s, 0);
-    s = flipCard(s, 1);
-    expect(s.phase).toBe('resolving');
-    const before = s;
-    s = flipCard(s, 2);
-    expect(s).toBe(before);
+    const [a] = indicesByPair(s, 0);
+    const [b] = indicesByPair(s, 1);
+    const [c] = indicesByPair(s, 2);
+    s = flipCard(flipCard(s, a), b);
+    s = flipCard(s, c);
+    expect(s.phase).toBe('firstFlipped');
+    expect(s.firstIndex).toBe(c);
+    expect(s.secondIndex).toBeNull();
+    expect(s.cards.flatMap((card, i) => (card.state === 'face-down' ? [] : [i]))).toEqual([c]);
+    expect(s.moves).toBe(1);
+  });
+
+  it('turning a third card settles a match and starts the next turn', () => {
+    let s = newGame();
+    const [a, b] = indicesByPair(s, 0);
+    const [c] = indicesByPair(s, 1);
+    s = flipCard(flipCard(s, a), b);
+    s = flipCard(s, c);
+    expect(s.matchedPairs).toBe(1);
+    expect(s.cards[a].state).toBe('matched');
+    expect(s.cards[b].state).toBe('matched');
+    expect(s.firstIndex).toBe(c);
+  });
+
+  it('tapping a card of a miss keeps it up as the start of the next turn', () => {
+    let s = newGame();
+    const [a] = indicesByPair(s, 0);
+    const [b, partner] = indicesByPair(s, 1);
+    s = flipCard(flipCard(s, a), b);
+    s = flipCard(s, b);
+    expect(s.phase).toBe('firstFlipped');
+    expect(s.firstIndex).toBe(b);
+    expect(s.cards[a].state).toBe('face-down');
+    expect(s.moves).toBe(1);
+    expect(resolve(flipCard(s, partner)).cards[b].state).toBe('matched');
+  });
+
+  it('tapping a card of a match just settles the match', () => {
+    let s = newGame();
+    const [a, b] = indicesByPair(s, 0);
+    s = flipCard(flipCard(flipCard(s, a), b), b);
+    expect(s.phase).toBe('idle');
+    expect(s.matchedPairs).toBe(1);
+  });
+
+  it('remembers the last pair turned, matching or not', () => {
+    let s = newGame();
+    expect(s.lastPair).toBeNull();
+    s = flipCard(s, 3);
+    expect(s.lastPair).toBeNull();
+    s = flipCard(s, 5);
+    expect(s.lastPair).toEqual([3, 5]);
+    expect(resolve(s).lastPair).toEqual([3, 5]);
   });
 
   it('ignores clicks on matched cards', () => {
@@ -220,6 +267,23 @@ describe('pause/resume', () => {
     expect(s.elapsedMs).toBe(3000);
   });
 
+  it('pausing keeps the time since the last tick', () => {
+    let s = flipCard(newGame(), 0, 1000);
+    s = tick(s, 3000);
+    s = pause(s, 3150);
+    expect(s.elapsedMs).toBe(2150);
+    expect(tick(resume(s, 60_000), 60_000).elapsedMs).toBe(2150);
+  });
+
+  it('a game without a running clock goes on from its time with the next card', () => {
+    let s = tick(flipCard(newGame(), 0, 1000), 6000);
+    s = { ...resume(pause(s, 6000), 90_000), startedAt: null };
+    s = tick(s, 95_000);
+    expect(s.elapsedMs).toBe(5000);
+    s = tick(flipCard(s, 1, 100_000), 102_000);
+    expect(s.elapsedMs).toBe(7000);
+  });
+
   it('resume is a no-op if not paused', () => {
     const s = newGame();
     expect(resume(s)).toBe(s);
@@ -239,7 +303,7 @@ describe('tick', () => {
     s = flipCard(s, 0, 1000);
     s = tick(s, 2000);
     expect(s.elapsedMs).toBe(1000);
-    s = pause(s);
+    s = pause(s, 2000);
     s = tick(s, 5000);
     expect(s.elapsedMs).toBe(1000);
   });

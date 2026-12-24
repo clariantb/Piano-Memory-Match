@@ -1,5 +1,7 @@
 <script lang="ts">
+  import ActionBar from '../components/ActionBar.svelte';
   import Button from '../components/Button.svelte';
+  import ScreenHeader from '../components/ScreenHeader.svelte';
   import { DIFFICULTIES } from '../lib/game/scoring';
   import { currentScreen, selectedDifficulty, selectedInstrument, newGame } from '../lib/stores/gameStore';
   import { get } from 'svelte/store';
@@ -16,17 +18,19 @@
 </script>
 
 <section class="screen">
-  <header>
-    <button class="back" on:click={() => currentScreen.set('instrument-select')}>← Back</button>
-    <div class="eyebrow">Set the Tempo</div>
-    <h1>Difficulty</h1>
-    <p class="lede">More pairs, more notes, more memory.</p>
-  </header>
+  <ScreenHeader
+    eyebrow="Set the Stage"
+    title="Difficulty"
+    back="instrument-select"
+    backLabel="Back"
+  >
+    More pairs, more notes, more memory.
+  </ScreenHeader>
 
   <div class="grid">
     {#each DIFFICULTIES as d}
       <button
-        class="diff"
+        class="diff press"
         class:selected={$selectedDifficulty === d.id}
         on:click={() => pick(d.id)}
         aria-pressed={$selectedDifficulty === d.id}
@@ -38,43 +42,27 @@
             <span></span>
           {/each}
         </div>
-        <div class="par">par: {d.parMoves} moves</div>
+        <div class="goal">★★★ in {d.parMoves} moves</div>
       </button>
     {/each}
   </div>
 
-  <footer>
+  <ActionBar>
     <Button variant="primary" on:click={start}>Begin →</Button>
-  </footer>
+  </ActionBar>
 </section>
 
 <style>
   .screen {
     max-width: 980px;
     margin: 0 auto;
-    padding: 32px 24px 80px;
+    padding: 0 24px;
     width: 100%;
-  }
-  header { text-align: center; margin-bottom: 36px; position: relative; }
-  .back {
-    position: absolute; left: 0; top: 0;
-    color: var(--ivory-dim);
-    font-size: 14px; padding: 8px 12px; border-radius: 6px;
-  }
-  .back:hover { color: var(--gold-bright); }
-  .eyebrow {
-    font-size: 11px; letter-spacing: 4px; text-transform: uppercase;
-    color: var(--gold); margin-bottom: 8px;
-  }
-  h1 { font-size: clamp(32px, 5vw, 44px); margin: 0; }
-  .lede {
-    font-family: var(--font-serif); font-style: italic; color: var(--ivory-dim);
-    margin: 8px 0 0;
   }
 
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    grid-template-columns: repeat(4, 1fr);
     gap: 16px;
     margin-bottom: 36px;
   }
@@ -89,11 +77,14 @@
     flex-direction: column;
     align-items: center;
     gap: 10px;
-    transition: all var(--transition);
+    transition: var(--transition);
+    transition-property: border-color, box-shadow, scale, transform;
   }
-  .diff:hover {
-    border-color: var(--gold);
-    transform: translateY(-2px);
+  @media (hover: hover) {
+    .diff:hover {
+      border-color: var(--gold);
+      transform: translateY(-2px);
+    }
   }
   .diff.selected {
     border-color: var(--gold-bright);
@@ -128,30 +119,33 @@
     background: rgba(201, 165, 92, 0.35);
     border-radius: 1px;
   }
-  .par {
+  /* Like the board itself, which turns sideways on a screen held upright. */
+  @media (orientation: portrait) {
+    .grid-preview {
+      grid-template-columns: repeat(var(--rows), 1fr);
+      grid-template-rows: repeat(var(--cols), 1fr);
+    }
+  }
+  .goal {
     font-size: 11px;
     color: var(--ivory-dim);
     font-family: var(--font-sans);
     letter-spacing: 1px;
   }
 
-  footer {
-    display: flex;
-    justify-content: center;
+  @media (max-width: 700px) {
+    .grid { grid-template-columns: repeat(2, 1fr); }
   }
 
-  @media (max-width: 420px) {
-    .screen { padding: 20px 16px 40px; }
-    .grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  @media (max-width: 480px) {
+    .screen { padding: 0 16px; }
+    .grid { gap: 10px; margin-bottom: 20px; }
     .diff { padding: 16px 10px; }
     .num { font-size: 40px; }
   }
 
   /* Phones in landscape: all four difficulties in one row. */
   @media (orientation: landscape) and (max-height: 560px) {
-    .screen { padding: 12px 24px 20px; }
-    header { margin-bottom: 14px; }
-    .lede { display: none; }
     .grid { grid-template-columns: repeat(4, 1fr); margin-bottom: 14px; }
     .diff { padding: 12px 10px; gap: 4px; }
     .num { font-size: 34px; }

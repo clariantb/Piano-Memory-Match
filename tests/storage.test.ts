@@ -5,6 +5,8 @@ import {
   saveAll,
   saveSettings,
   saveScore,
+  saveSetup,
+  loadSetup,
   loadScores,
   clearScores,
   migrate,
@@ -63,6 +65,30 @@ describe('migrate', () => {
   });
 });
 
+describe('setup', () => {
+  it('remembers what was played last', () => {
+    expect(loadSetup()).toBeNull();
+    saveSetup({ instrument: 'harp', difficulty: 'expert' });
+    expect(loadSetup()).toEqual({ instrument: 'harp', difficulty: 'expert' });
+  });
+
+  it('falls back when the saved instrument or difficulty no longer exists', () => {
+    localStorage.setItem(
+      'piano-memory-match:v1',
+      JSON.stringify({ setup: { instrument: 'marimba', difficulty: 'hard' } })
+    );
+    expect(loadSetup()).toEqual({ instrument: 'piano', difficulty: 'hard' });
+  });
+
+  it('is kept when scores and settings change', () => {
+    saveSetup({ instrument: 'cello', difficulty: 'easy' });
+    saveSettings({ ...DEFAULT_SETTINGS, volume: 0.2 });
+    saveScore(sampleScore);
+    clearScores();
+    expect(loadSetup()).toEqual({ instrument: 'cello', difficulty: 'easy' });
+  });
+});
+
 describe('saveScore', () => {
   it('appends without clobbering previous scores', () => {
     saveScore(sampleScore);
@@ -91,6 +117,7 @@ describe('safety', () => {
     const data: PersistedData = {
       schemaVersion: 1,
       settings: DEFAULT_SETTINGS,
+      setup: { instrument: 'piano', difficulty: 'medium' },
       scores: []
     };
     expect(() => saveAll(data)).not.toThrow();

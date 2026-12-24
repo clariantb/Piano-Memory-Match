@@ -1,13 +1,15 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
+  import { get } from 'svelte/store';
   import confetti from 'canvas-confetti';
+  import { effectiveReducedMotion } from '../lib/stores/prefsStore';
 
   export let active = false;
 
   let stopped = false;
 
   function burst() {
-    if (stopped) return;
+    if (stopped || get(effectiveReducedMotion)) return;
     confetti({
       particleCount: 90,
       spread: 70,
@@ -38,5 +40,7 @@
   });
   onDestroy(() => {
     stopped = true;
+    // It falls for a few seconds, which would be over the cards of the next game.
+    confetti.reset();
   });
 </script>
